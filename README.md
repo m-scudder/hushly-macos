@@ -8,7 +8,7 @@ Hushly is an experimental **macOS menu-bar app** that hides selected personal ap
 - A **Protected only** filter keeps saved apps available after they quit.
 - Use **Launch at Login** to register Hushly via Apple's ServiceManagement API (may require the app to be installed in Applications and permitted in macOS Login Items).
 - Press **Control + Option + Command + H** to cloak protected app windows.
-- Keep the apps running; periodically re-hide protected windows if they reappear.
+- Keep the apps running; re-hide a protected app the moment it is activated (Cmd-Tab, Dock click), unhidden or launched, with a periodic check as a backstop.
 - While cloaked, use **Show** next to a protected running app in the Hushly menu to temporarily allow its windows on screen; select **Hide again** to resume protecting it. Other apps stay cloaked. This exception resets when meeting mode ends.
 - Press the shortcut again, or use the menu bar, to restore with macOS device-owner authentication (Touch ID or account password).
 - No accounts, cloud sync, keylogger, elevated privileges, or Accessibility permission.
@@ -27,9 +27,9 @@ Set a development signing team in Xcode if needed, then run the **Hushly** targe
 
 ## Known limitations
 
-**This is not a security or employer-monitoring evasion tool.** Hiding app windows does not hide processes, application icons from all system UIs, Finder files, recent documents, notifications, or app names in share-source selectors. A target app can unhide itself between enforcement checks, possibly producing a visible frame in a screen share. Do not rely on this prototype to guarantee no exposure. Quit while cloaked does not automatically restore apps; macOS can normally unhide them afterward.
+**This is not a security or employer-monitoring evasion tool.** Hiding app windows does not hide processes, application icons from all system UIs, Finder files, recent documents, notifications, or app names in share-source selectors. macOS shows an app before notifying Hushly that it was activated or unhidden, so switching to a protected app can still produce a brief visible frame in a screen share. Do not rely on this prototype to guarantee no exposure. Quit while cloaked does not automatically restore apps; macOS can normally unhide them afterward.
 
-Running apps and previously protected apps appear in the selector. To add an installed app that has not been protected before, use **Add app**. A protected app launched later will be hidden when detected, but not necessarily before its first frame. The build requires macOS and has not yet been compiled/tested on a Mac.
+Running apps and previously protected apps appear in the selector. To add an installed app that has not been protected before, use **Add app**. A protected app launched later will be hidden when detected, but not necessarily before its first frame. The app builds with Xcode 26.5 on macOS but has not yet been tested in a real screen share.
 
 Use only where permitted by your organization's device and acceptable-use policies.
 

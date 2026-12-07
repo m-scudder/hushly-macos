@@ -28,18 +28,47 @@ final class PrivacyController: ObservableObject {
     init() {
         protectedIDs = Set(UserDefaults.standard.stringArray(forKey: Self.defaultsKey) ?? [])
         refreshRunningApps()
+        let center = NSWorkspace.shared.notificationCenter
+
+        // Launch/quit changes the app list; a launched protected app is hidden at once.
         for event in [NSWorkspace.didLaunchApplicationNotification,
                       NSWorkspace.didTerminateApplicationNotification] {
-            let token = NSWorkspace.shared.notificationCenter.addObserver(
-                forName: event, object: nil, queue: .main
-            ) { [weak self] _ in
-                Task { @MainActor [weak self] in
-                    self?.refreshRunningApps()
-                    self?.enforceHiddenIfNeeded()
+            observers.append(center.addObserver(forName: event, object: nil, queue: .main) { [weak self] note in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.refreshRunningApps()
+                    if let app = Self.application(from: note) { self.hideImmediatelyIfProtected(app) }
                 }
-            }
-            observers.append(token)
+            })
         }
+
+        // Cmd-Tab, Dock clicks and app-initiated unhides surface a protected app.
+        // React to the event itself instead of waiting for the next timer tick,
+        // which is what caused the visible flicker when switching apps.
+        for event in [NSWorkspace.didActivateApplicationNotification,
+                      NSWorkspace.didUnhideApplicationNotification] {
+            observers.append(center.addObserver(forName: event, object: nil, queue: .main) { [weak self] note in
+                MainActor.assumeIsolated {
+                    guard let self, let app = Self.application(from: note) else { return }
+                    self.hideImmediatelyIfProtected(app)
+                }
+            })
+        }
+    }
+
+    private nonisolated static func application(from note: Notification) -> NSRunningApplication? {
+        note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+    }
+
+    private func shouldHide(_ app: NSRunningApplication) -> Bool {
+        guard isCloaked, let id = app.bundleIdentifier else { return false }
+        return protectedIDs.contains(id) && !temporarilyVisibleIDs.contains(id)
+    }
+
+    private func hideImmediatelyIfProtected(_ app: NSRunningApplication) {
+        guard shouldHide(app) else { return }
+        // Hiding the frontmost app also hands focus back to the next app in line.
+        _ = app.hide()
     }
 
     func refreshRunningApps() {
@@ -101,7 +130,7 @@ final class PrivacyController: ObservableObject {
         temporarilyVisibleIDs.insert(id)
         for app in NSWorkspace.shared.runningApplications where app.bundleIdentifier == id {
             _ = app.unhide()
-            _ = app.activate(options: [.activateIgnoringOtherApps])
+            _ = app.activate()
         }
         status = "App temporarily visible. Hide it again when finished."
     }
@@ -124,19 +153,16 @@ final class PrivacyController: ObservableObject {
         isCloaked = true
         enforceHiddenIfNeeded()
         enforcementTimer?.invalidate()
-        enforcementTimer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.enforceHiddenIfNeeded() }
+        // Backstop only: workspace notifications above handle the common cases instantly.
+        enforcementTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.enforceHiddenIfNeeded() }
         }
         status = "Meeting mode on. Window hiding is not a security boundary."
     }
 
     private func enforceHiddenIfNeeded() {
         guard isCloaked else { return }
-        for app in NSWorkspace.shared.runningApplications {
-            guard let id = app.bundleIdentifier,
-                  protectedIDs.contains(id),
-                  !temporarilyVisibleIDs.contains(id),
-                  !app.isHidden else { continue }
+        for app in NSWorkspace.shared.runningApplications where !app.isHidden && shouldHide(app) {
             _ = app.hide()
         }
     }
