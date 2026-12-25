@@ -21,14 +21,14 @@ struct Deck: View {
                     ForEach(s.bars.indices, id: \.self) { i in
                         RoundedRectangle(cornerRadius: 9)
                             .fill(i == s.bars.count - 1 ? Color(red: 0.94, green: 0.32, blue: 0.24) : s.ink.opacity(0.82))
-                            .frame(maxWidth: .infinity).frame(height: 330 * s.bars[i])
+                            .frame(maxWidth: .infinity).frame(height: 380 * s.bars[i])
                     }
-                }.frame(height: 340, alignment: .bottom).padding(.top, 14)
+                }.frame(height: 390, alignment: .bottom).padding(.top, 14)
             }
             Spacer()
         }
         .foregroundStyle(s.ink)
-        .padding(56)
+        .padding(.horizontal, 56).padding(.vertical, 40)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(s.ground)
         .onReceive(tick) { _ in
@@ -44,7 +44,7 @@ struct Main {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         let v = NSScreen.main!.visibleFrame
-        let r = NSRect(x: v.minX + v.width * 0.07, y: v.minY + v.height * 0.05, width: v.width * 0.86, height: v.height * 0.88)
+        let r = NSRect(x: v.minX + v.width * 0.04, y: v.minY + v.height * 0.045, width: v.width * 0.92, height: v.height * 0.9)
         let w = NSWindow(contentRect: r, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         w.title = "Spring menu"
         w.contentView = NSHostingView(rootView: Deck())

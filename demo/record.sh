@@ -11,8 +11,9 @@ app() { # name, bundle id
   swiftc -parse-as-library -O "demo/$1.swift" -o "$W/$1.app/Contents/MacOS/$1" || exit 1
   cat > "$W/$1.app/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>$2</string><key>CFBundleName</key><string>$1</string><key>CFBundleExecutable</key><string>$1</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>
+<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>$2</string><key>CFBundleName</key><string>$1</string><key>CFBundleExecutable</key><string>$1</string><key>CFBundleIconFile</key><string>icon</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/></dict></plist>
 P
+  mkdir -p "$W/$1.app/Contents/Resources"; sips -s format icns "demo/$1.png" --out "$W/$1.app/Contents/Resources/icon.icns"
   codesign -s - -f "$W/$1.app"
 }
 app Chats com.hushly.demo.chats; app Slides com.hushly.demo.slides
@@ -20,6 +21,7 @@ app Chats com.hushly.demo.chats; app Slides com.hushly.demo.slides
 defaults write com.apple.finder CreateDesktop -bool false; killall Finder
 defaults write com.apple.dock autohide -bool true; killall Dock
 defaults write com.apple.menuextra.clock ShowDate -int 2
+swiftc demo/desk.swift -o "$W/desk" && "$W/desk" "$PWD/demo/wallpaper.png"; sleep 3
 # the chat is on Hushly's list before it starts
 defaults write com.hushly.app protectedBundleIdentifiers -array com.hushly.demo.chats
 open "$W/Slides.app"; sleep 2; open "$W/Chats.app"; sleep 2; open "$W/Hushly.app"; sleep 4

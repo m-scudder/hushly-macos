@@ -60,7 +60,7 @@ struct Main {
         w.contentView = NSHostingView(rootView: Chat())
         w.setContentSize(NSSize(width: 330, height: 400))
         let s = NSScreen.main!.frame
-        w.setFrameOrigin(NSPoint(x: s.width / 2 + 190, y: s.height / 2 - 250))
+        w.setFrameOrigin(NSPoint(x: s.width - 330 - 150, y: s.height / 2 - 250))
         w.makeKeyAndOrderFront(nil)
         app.run()
     }
