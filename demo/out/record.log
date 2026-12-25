@@ -11,7 +11,7 @@ ProductVersion:		15.8.3
 BuildVersion:		24H241
 + system_profiler SPDisplaysDataType
 + grep -i resolution
-2026-12-25 11:58:42.590 system_profiler[13363:35313] Device PreExisted [00000001000002e6] Apple Paravirtual device
+2026-12-25 12:10:08.334 system_profiler[16931:43320] Device PreExisted [00000001000002e0] Apple Paravirtual device
           Resolution: 1920 x 1080 (1080p FHD - Full High Definition)
 + '[' -d /tmp/hushly-demo/Hushly.app ']'
 + cp -R build/Build/Products/Release/Hushly.app /tmp/hushly-demo/
@@ -19,17 +19,31 @@ BuildVersion:		24H241
 + mkdir -p /tmp/hushly-demo/Chats.app/Contents/MacOS
 + swiftc -parse-as-library -O demo/Chats.swift -o /tmp/hushly-demo/Chats.app/Contents/MacOS/Chats
 + cat
++ mkdir -p /tmp/hushly-demo/Chats.app/Contents/Resources
++ sips -s format icns demo/Chats.png --out /tmp/hushly-demo/Chats.app/Contents/Resources/icon.icns
+/Users/runner/work/hushly-macos/hushly-macos/demo/Chats.png
+  /private/tmp/hushly-demo/Chats.app/Contents/Resources/icon.icns
 + codesign -s - -f /tmp/hushly-demo/Chats.app
 + app Slides com.hushly.demo.slides
 + mkdir -p /tmp/hushly-demo/Slides.app/Contents/MacOS
 + swiftc -parse-as-library -O demo/Slides.swift -o /tmp/hushly-demo/Slides.app/Contents/MacOS/Slides
 + cat
++ mkdir -p /tmp/hushly-demo/Slides.app/Contents/Resources
++ sips -s format icns demo/Slides.png --out /tmp/hushly-demo/Slides.app/Contents/Resources/icon.icns
+/Users/runner/work/hushly-macos/hushly-macos/demo/Slides.png
+  /private/tmp/hushly-demo/Slides.app/Contents/Resources/icon.icns
 + codesign -s - -f /tmp/hushly-demo/Slides.app
 + defaults write com.apple.finder CreateDesktop -bool false
 + killall Finder
 + defaults write com.apple.dock autohide -bool true
 + killall Dock
 + defaults write com.apple.menuextra.clock ShowDate -int 2
++ swiftc demo/desk.swift -o /tmp/hushly-demo/desk
++ /tmp/hushly-demo/desk /Users/runner/work/hushly-macos/hushly-macos/demo/wallpaper.png
+1920 1080 pixels 1920 1080
+1920 1080 pixels 1920 1080
+1920 1080 pixels 1920 1080
++ sleep 3
 + defaults write com.hushly.app protectedBundleIdentifiers -array com.hushly.demo.chats
 + open /tmp/hushly-demo/Slides.app
 + sleep 2
@@ -42,17 +56,17 @@ BuildVersion:		24H241
 Finder, Slides, Chats
 + osascript -e 'tell application "System Events" to tell process "Hushly" to get {name, description, position, size} of every menu bar item of every menu bar'
 Apple, Hushly, Edit, View, Window, Help, Hushly, missing value, missing value, missing value, missing value, missing value, missing value, status menu, 0, 24, 0, 24, 0, 24, 0, 24, 0, 24, 0, 24, 1715, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 38, 24
-+ R=14698
++ R=18611
 + sleep 2.5
 + screencapture -v -V 15 -x /tmp/hushly-demo/raw.mov
 + date +%T.%N
-11:59:18.497823000
+12:11:06.413674000
 + echo 1
 + sleep 1.6
 + echo 2
 + sleep 1.4
 + date +%T.%N
-11:59:21.616811000
+12:11:09.523691000
 + osascript -e 'tell application "System Events" to key code 4 using {control down, option down, command down}'
 + sleep 2
 + touch /tmp/hushly-demo-next
@@ -63,19 +77,20 @@ menu bar item Hushly: meeting mode of menu bar 2 of application process Hushly
 + sleep 1.5
 + screencapture -x /Users/runner/work/hushly-macos/hushly-macos/demo/out/menu.png
 + osascript -e 'tell application "System Events" to get visible of process "Chats"'
-false
-+ wait 14698
 + echo 'recorder ended: 0'
 recorder ended: 0
+false
++ wait 18611
 + screencapture -x /Users/runner/work/hushly-macos/hushly-macos/demo/out/after.png
 + ls -la /tmp/hushly-demo
-total 4152
-drwxr-xr-x  6 runner  wheel      192 Dec 25 11:59 .
-drwxrwxrwt  7 root    wheel      224 Dec 25 11:59 ..
-drwxr-xr-x  3 runner  wheel       96 Dec 25 11:58 Chats.app
-drwxr-xr-x  3 runner  wheel       96 Dec 25 11:58 Hushly.app
--rw-r--r--  1 runner  staff  1499058 Dec 25 11:59 raw.mov
-drwxr-xr-x  3 runner  wheel       96 Dec 25 11:59 Slides.app
+total 4208
+drwxr-xr-x  7 runner  wheel      224 Dec 25 12:11 .
+drwxrwxrwt  7 root    wheel      224 Dec 25 12:11 ..
+drwxr-xr-x  3 runner  wheel       96 Dec 25 12:10 Chats.app
+-rwxr-xr-x  1 runner  wheel    45760 Dec 25 12:10 desk
+drwxr-xr-x  3 runner  wheel       96 Dec 25 12:10 Hushly.app
+-rw-r--r--  1 runner  staff  1940362 Dec 25 12:11 raw.mov
+drwxr-xr-x  3 runner  wheel       96 Dec 25 12:10 Slides.app
 + '[' -s /tmp/hushly-demo/raw.mov ']'
 + cp /tmp/hushly-demo/raw.mov /Users/runner/work/hushly-macos/hushly-macos/demo/out/hushly-raw.mov
 + exit 0
