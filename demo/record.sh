@@ -29,8 +29,8 @@ screencapture -x "$OUT/before.png"
 osascript -e 'tell application "System Events" to get name of every process whose background only is false'
 osascript -e 'tell application "System Events" to tell process "Hushly" to get {name, description, position, size} of every menu bar item of every menu bar'
 menu() { osascript -e 'tell application "System Events" to tell process "Hushly" to click menu bar item 1 of menu bar 2' || osascript -e 'tell application "System Events" to tell process "Hushly" to click menu bar item 1 of menu bar 1'; }
-( screencapture -v -V 15 -x "$W/raw.mov"; echo "recorder ended: $?" ) & R=$!
-sleep 2.5; date +%T.%N
+( screencapture -v -V 17 -x "$W/raw.mov"; echo "recorder ended: $?" ) & R=$!
+sleep 3.5; date +%T.%N
 echo 1 > /tmp/hushly-demo-step; sleep 1.6; echo 2 > /tmp/hushly-demo-step; sleep 1.4
 date +%T.%N; osascript -e 'tell application "System Events" to key code 4 using {control down, option down, command down}'
 sleep 2; touch /tmp/hushly-demo-next; sleep 2; menu; sleep 1.5; screencapture -x "$OUT/menu.png"

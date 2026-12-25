@@ -44,7 +44,8 @@ struct Main {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         let v = NSScreen.main!.visibleFrame
-        let r = NSRect(x: v.minX + v.width * 0.04, y: v.minY + v.height * 0.045, width: v.width * 0.92, height: v.height * 0.9)
+        // Everything sits in the top right 1200 x 750 points, which is the part the clip keeps.
+        let r = NSRect(x: v.maxX - 1160, y: v.maxY - 16 - 664, width: 1120, height: 664)
         let w = NSWindow(contentRect: r, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         w.title = "Spring menu"
         w.contentView = NSHostingView(rootView: Deck())
