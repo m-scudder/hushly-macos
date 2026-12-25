@@ -1,0 +1,81 @@
++ '[' true = true ']'
+++ dirname ./demo/record.sh
++ cd ./demo/..
++ OUT=/Users/runner/work/hushly-macos/hushly-macos/demo/out
++ W=/tmp/hushly-demo
++ mkdir -p /Users/runner/work/hushly-macos/hushly-macos/demo/out /tmp/hushly-demo
++ rm -f /tmp/hushly-demo-step /tmp/hushly-demo-next
++ sw_vers
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
++ system_profiler SPDisplaysDataType
++ grep -i resolution
+2026-12-25 11:58:42.590 system_profiler[13363:35313] Device PreExisted [00000001000002e6] Apple Paravirtual device
+          Resolution: 1920 x 1080 (1080p FHD - Full High Definition)
++ '[' -d /tmp/hushly-demo/Hushly.app ']'
++ cp -R build/Build/Products/Release/Hushly.app /tmp/hushly-demo/
++ app Chats com.hushly.demo.chats
++ mkdir -p /tmp/hushly-demo/Chats.app/Contents/MacOS
++ swiftc -parse-as-library -O demo/Chats.swift -o /tmp/hushly-demo/Chats.app/Contents/MacOS/Chats
++ cat
++ codesign -s - -f /tmp/hushly-demo/Chats.app
++ app Slides com.hushly.demo.slides
++ mkdir -p /tmp/hushly-demo/Slides.app/Contents/MacOS
++ swiftc -parse-as-library -O demo/Slides.swift -o /tmp/hushly-demo/Slides.app/Contents/MacOS/Slides
++ cat
++ codesign -s - -f /tmp/hushly-demo/Slides.app
++ defaults write com.apple.finder CreateDesktop -bool false
++ killall Finder
++ defaults write com.apple.dock autohide -bool true
++ killall Dock
++ defaults write com.apple.menuextra.clock ShowDate -int 2
++ defaults write com.hushly.app protectedBundleIdentifiers -array com.hushly.demo.chats
++ open /tmp/hushly-demo/Slides.app
++ sleep 2
++ open /tmp/hushly-demo/Chats.app
++ sleep 2
++ open /tmp/hushly-demo/Hushly.app
++ sleep 4
++ screencapture -x /Users/runner/work/hushly-macos/hushly-macos/demo/out/before.png
++ osascript -e 'tell application "System Events" to get name of every process whose background only is false'
+Finder, Slides, Chats
++ osascript -e 'tell application "System Events" to tell process "Hushly" to get {name, description, position, size} of every menu bar item of every menu bar'
+Apple, Hushly, Edit, View, Window, Help, Hushly, missing value, missing value, missing value, missing value, missing value, missing value, status menu, 0, 24, 0, 24, 0, 24, 0, 24, 0, 24, 0, 24, 1715, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 38, 24
++ R=14698
++ sleep 2.5
++ screencapture -v -V 15 -x /tmp/hushly-demo/raw.mov
++ date +%T.%N
+11:59:18.497823000
++ echo 1
++ sleep 1.6
++ echo 2
++ sleep 1.4
++ date +%T.%N
+11:59:21.616811000
++ osascript -e 'tell application "System Events" to key code 4 using {control down, option down, command down}'
++ sleep 2
++ touch /tmp/hushly-demo-next
++ sleep 2
++ menu
++ osascript -e 'tell application "System Events" to tell process "Hushly" to click menu bar item 1 of menu bar 2'
+menu bar item Hushly: meeting mode of menu bar 2 of application process Hushly
++ sleep 1.5
++ screencapture -x /Users/runner/work/hushly-macos/hushly-macos/demo/out/menu.png
++ osascript -e 'tell application "System Events" to get visible of process "Chats"'
+false
++ wait 14698
++ echo 'recorder ended: 0'
+recorder ended: 0
++ screencapture -x /Users/runner/work/hushly-macos/hushly-macos/demo/out/after.png
++ ls -la /tmp/hushly-demo
+total 4152
+drwxr-xr-x  6 runner  wheel      192 Dec 25 11:59 .
+drwxrwxrwt  7 root    wheel      224 Dec 25 11:59 ..
+drwxr-xr-x  3 runner  wheel       96 Dec 25 11:58 Chats.app
+drwxr-xr-x  3 runner  wheel       96 Dec 25 11:58 Hushly.app
+-rw-r--r--  1 runner  staff  1499058 Dec 25 11:59 raw.mov
+drwxr-xr-x  3 runner  wheel       96 Dec 25 11:59 Slides.app
++ '[' -s /tmp/hushly-demo/raw.mov ']'
++ cp /tmp/hushly-demo/raw.mov /Users/runner/work/hushly-macos/hushly-macos/demo/out/hushly-raw.mov
++ exit 0
