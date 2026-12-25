@@ -1,0 +1,32 @@
+name: Demo recording
+# Films Hushly on a throwaway Mac with made-up windows. Runs only from the demo-recording branch.
+on:
+  push:
+    branches: [demo-recording]
+    paths-ignore: ['demo/out/**']
+permissions:
+  contents: write
+concurrency:
+  group: demo-recording
+  cancel-in-progress: true
+jobs:
+  record:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Hushly
+        run: |
+          mkdir -p demo/out
+          { which xcodegen || brew install xcodegen; xcodegen generate &&
+          xcodebuild -project Hushly.xcodeproj -scheme Hushly -configuration Release -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build; } > demo/out/build.log 2>&1
+          tail -5 demo/out/build.log
+      - name: Film it
+        run: ./demo/record.sh > demo/out/record.log 2>&1
+      - name: Save the recording on this branch
+        if: always()
+        run: |
+          tail -c 20000 demo/out/build.log > b && mv b demo/out/build.log
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f demo/out && git commit -m "Demo recording output" && git push origin HEAD:demo-recording
