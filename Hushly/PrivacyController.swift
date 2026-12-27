@@ -33,17 +33,21 @@ final class PrivacyController: ObservableObject {
     static let hidesOnCallsKey = "hidesOnCalls"
     private let defaults: UserDefaults
     private let authenticate: Authenticator
+    private let microphoneUsers: () -> [String]
     private var callMonitor: CallMonitor?
     private var enforcementTimer: Timer?
     private var observers: [NSObjectProtocol] = []
     private var restoring = false
 
     init(defaults: UserDefaults = .standard,
-         authenticate: @escaping Authenticator = PrivacyController.authenticateOwner) {
+         authenticate: @escaping Authenticator = PrivacyController.authenticateOwner,
+         microphoneUsers: @escaping () -> [String] = CallMonitor.microphoneUsers) {
         self.defaults = defaults
         self.authenticate = authenticate
+        self.microphoneUsers = microphoneUsers
         protectedIDs = Set(defaults.stringArray(forKey: Self.defaultsKey) ?? [])
-        hidesOnCalls = defaults.bool(forKey: Self.hidesOnCallsKey)
+        // On unless switched off: it only ever hides apps the owner chose to protect.
+        hidesOnCalls = defaults.object(forKey: Self.hidesOnCallsKey) as? Bool ?? true
         refreshRunningApps()
         let center = NSWorkspace.shared.notificationCenter
 
@@ -87,8 +91,8 @@ final class PrivacyController: ObservableObject {
             return
         }
         guard callMonitor == nil else { return }
-        let monitor = CallMonitor(isCall: { [weak self] users in
-            CallApps.isCall(micUsers: users, protectedIDs: self?.protectedIDs ?? [])
+        let monitor = CallMonitor(microphoneUsers: microphoneUsers, classify: { [weak self] users in
+            CallApps.use(micUsers: users, protectedIDs: self?.protectedIDs ?? [])
         }, onCallStart: { [weak self] in self?.callStarted() })
         callMonitor = monitor
         monitor.start()

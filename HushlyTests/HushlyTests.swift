@@ -5,40 +5,56 @@ final class CallDetectorTests: XCTestCase {
 
     func testFiresOncePerCall() {
         var detector = CallDetector()
-        XCTAssertFalse(detector.update(micInUse: false, now: start))
-        XCTAssertTrue(detector.update(micInUse: true, now: start + 1))
-        XCTAssertFalse(detector.update(micInUse: true, now: start + 2))
+        XCTAssertFalse(detector.update(.none, now: start))
+        XCTAssertTrue(detector.update(.callApp, now: start + 1))
+        XCTAssertFalse(detector.update(.callApp, now: start + 2))
     }
 
     func testMutingIsNotANewCall() {
         var detector = CallDetector()
-        _ = detector.update(micInUse: true, now: start)
-        XCTAssertFalse(detector.update(micInUse: false, now: start + 30))
-        XCTAssertFalse(detector.update(micInUse: true, now: start + 50))
+        _ = detector.update(.callApp, now: start)
+        XCTAssertFalse(detector.update(.none, now: start + 30))
+        XCTAssertFalse(detector.update(.callApp, now: start + 50))
     }
 
     func testNextCallFiresAfterTheFirstEnds() {
         var detector = CallDetector()
-        _ = detector.update(micInUse: true, now: start)
-        _ = detector.update(micInUse: false, now: start + CallDetector.endGrace)
-        XCTAssertTrue(detector.update(micInUse: true, now: start + CallDetector.endGrace + 1))
+        _ = detector.update(.callApp, now: start)
+        _ = detector.update(.none, now: start + CallDetector.endGrace)
+        XCTAssertTrue(detector.update(.callApp, now: start + CallDetector.endGrace + 1))
+    }
+
+    func testShortBrowserUseIsNotACall() {
+        var detector = CallDetector()
+        XCTAssertFalse(detector.update(.browser, now: start))
+        XCTAssertFalse(detector.update(.browser, now: start + 4))
+        XCTAssertFalse(detector.update(.none, now: start + 5))
+        // A second voice search starts its own wait.
+        XCTAssertFalse(detector.update(.browser, now: start + 20))
+    }
+
+    func testLastingBrowserUseIsACall() {
+        var detector = CallDetector()
+        XCTAssertFalse(detector.update(.browser, now: start))
+        XCTAssertTrue(detector.update(.browser, now: start + CallDetector.browserDelay))
+        XCTAssertFalse(detector.update(.browser, now: start + 30))
     }
 }
 
 final class CallAppsTests: XCTestCase {
     func testRecognisesCallAppsAndTheirHelpers() {
-        XCTAssertTrue(CallApps.isCall(micUsers: ["us.zoom.xos"], protectedIDs: []))
-        XCTAssertTrue(CallApps.isCall(micUsers: ["com.google.Chrome.helper"], protectedIDs: []))
-        XCTAssertTrue(CallApps.isCall(micUsers: ["com.microsoft.teams2.modulehost"], protectedIDs: []))
+        XCTAssertEqual(CallApps.use(micUsers: ["us.zoom.xos"], protectedIDs: []), .callApp)
+        XCTAssertEqual(CallApps.use(micUsers: ["com.google.Chrome.helper"], protectedIDs: []), .browser)
+        XCTAssertEqual(CallApps.use(micUsers: ["com.microsoft.teams2.modulehost"], protectedIDs: []), .callApp)
     }
 
     func testIgnoresOtherMicrophoneUse() {
-        XCTAssertFalse(CallApps.isCall(micUsers: [], protectedIDs: []))
-        XCTAssertFalse(CallApps.isCall(micUsers: ["com.apple.VoiceMemos", "com.apple.SafariOther"], protectedIDs: []))
+        XCTAssertEqual(CallApps.use(micUsers: [], protectedIDs: []), .none)
+        XCTAssertEqual(CallApps.use(micUsers: ["com.apple.VoiceMemos", "com.apple.SafariOther"], protectedIDs: []), .none)
     }
 
     func testIgnoresCallsInProtectedApps() {
-        XCTAssertFalse(CallApps.isCall(micUsers: ["com.hnc.Discord.helper"], protectedIDs: ["com.hnc.Discord"]))
+        XCTAssertEqual(CallApps.use(micUsers: ["com.hnc.Discord.helper"], protectedIDs: ["com.hnc.Discord"]), .none)
     }
 }
 
@@ -47,6 +63,7 @@ final class PrivacyControllerTests: XCTestCase {
     private let suite = "com.hushly.tests.defaults"
     private var defaults: UserDefaults!
     private var allowAuth = true
+    private var micUsers: [String] = []
 
     override func setUp() async throws {
         defaults = UserDefaults(suiteName: suite)
@@ -58,9 +75,9 @@ final class PrivacyControllerTests: XCTestCase {
     override func tearDown() async throws { defaults.removePersistentDomain(forName: suite) }
 
     private func makeController() -> PrivacyController {
-        PrivacyController(defaults: defaults) { _, completion in
+        PrivacyController(defaults: defaults, authenticate: { _, completion in
             MainActor.assumeIsolated { completion(self.allowAuth) }
-        }
+        }, microphoneUsers: { self.micUsers })
     }
 
     func testStartsUncloaked() { XCTAssertFalse(makeController().isCloaked) }
@@ -100,5 +117,21 @@ final class PrivacyControllerTests: XCTestCase {
         XCTAssertFalse(controller.isCloaked)
     }
 
-    func testCallHidingIsOffByDefault() { XCTAssertFalse(makeController().hidesOnCalls) }
+    func testZoomCallHidesAppsWithoutAnySetup() {
+        micUsers = ["us.zoom.xos"]
+        XCTAssertTrue(makeController().isCloaked)
+    }
+
+    func testZoomCallDoesNothingWhenSwitchedOff() {
+        defaults.set(false, forKey: PrivacyController.hidesOnCallsKey)
+        micUsers = ["us.zoom.xos"]
+        XCTAssertFalse(makeController().isCloaked)
+    }
+
+    func testCallHidingIsOnByDefault() { XCTAssertTrue(makeController().hidesOnCalls) }
+
+    func testTurningCallHidingOffIsRemembered() {
+        makeController().hidesOnCalls = false
+        XCTAssertFalse(makeController().hidesOnCalls)
+    }
 }
