@@ -7,6 +7,7 @@ One-screen landing page for Hushly, with a 3D desk where one shortcut hides your
 | Path | What it is |
 |---|---|
 | `public/index.html` | The page: markup, styles and the 3D desk |
+| `public/privacy.html` | The privacy page, at `/privacy` |
 | `public/three.min.js` | three.js 0.158.0 |
 | `public/machine.webp` | Still picture for browsers without 3D |
 | `public/_headers` | Response headers. Search engines are blocked for now |
@@ -39,4 +40,5 @@ Or open **Storage & databases > D1 > hushly-signups** in the Cloudflare dashboar
 ## Before the public launch
 
 1. Remove the `X-Robots-Tag` line in `public/_headers` so search engines can list the page.
-2. Add a privacy page that says what happens to emails.
+2. Add a contact email to `public/privacy.html`. Removal requests go through GitHub issues for now.
+3. Replace the early access form with a link to the DMG on GitHub Releases.
