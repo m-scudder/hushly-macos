@@ -2,14 +2,14 @@
 
 Live at [hushly.whomayank.com](https://hushly.whomayank.com).
 
-One-screen landing page for Hushly, with a 3D desk where one shortcut hides your personal windows, and an email box for early access.
+Homepage for Hushly: a Mac desktop where the real shortcut hides your personal windows, and an email box for early access.
 
 | Path | What it is |
 |---|---|
-| `public/index.html` | The page: markup, styles and the 3D desk |
+| `public/index.html` | The page: markup, styles and the desktop |
 | `public/privacy.html` | The privacy page, at `/privacy` |
-| `public/three.min.js` | three.js 0.158.0 |
-| `public/machine.webp` | Still picture for browsers without 3D |
+| `public/three.min.js` | three.js 0.158.0. Only the previous homepage used it |
+| `public/machine.webp` | Picture from the previous homepage |
 | `public/_headers` | Response headers. Search engines are blocked for now |
 | `src/worker.js` | Saves early access emails |
 | `migrations/` | The signups table |
