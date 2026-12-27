@@ -11,6 +11,7 @@ Hushly is an experimental **macOS menu-bar app** that hides selected personal ap
 - Keep the apps running; re-hide a protected app the moment it is activated (Cmd-Tab, Dock click), unhidden or launched, with a periodic check as a backstop.
 - While cloaked, use **Show** next to a protected running app in the Hushly menu to temporarily allow its windows on screen; select **Hide again** to resume protecting it. Other apps stay cloaked. This exception resets when meeting mode ends.
 - Press the shortcut again, or use the menu bar, to restore with macOS device-owner authentication (Touch ID or account password).
+- macOS can't fully hide a full-screen app. Hushly covers that display with an opaque screen and switches to your last unprotected app. Going back to the full-screen app shows the cover.
 - **Hide when a call starts** is on by default. It hides protected apps when Zoom, Slack, Teams, Webex, Discord, FaceTime or a browser starts using the microphone. Hushly reads which apps are using it, never the audio. Apps stay hidden after the call until you restore them.
 - Meeting mode survives a crash, forced quit or restart: Hushly hides the apps again when it next opens.
 - Quitting while apps are hidden asks for authentication and restores them first. Logout and shutdown are never blocked.
