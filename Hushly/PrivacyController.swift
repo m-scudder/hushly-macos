@@ -36,6 +36,12 @@ final class PrivacyController: ObservableObject {
     private let microphoneUsers: () -> [String]
     private var callMonitor: CallMonitor?
     private var enforcementTimer: Timer?
+    private let cover = ScreenCover()
+    /// Where to send the owner when a protected app is full screen.
+    private var lastUnprotectedApp: NSRunningApplication?
+    private var leftFullScreen = false
+    private var coverHold = CoverHold()
+    private var coverTimer: Timer?
     private var observers: [NSObjectProtocol] = []
     private var restoring = false
 
@@ -71,10 +77,17 @@ final class PrivacyController: ObservableObject {
             observers.append(center.addObserver(forName: event, object: nil, queue: .main) { [weak self] note in
                 MainActor.assumeIsolated {
                     guard let self, let app = Self.application(from: note) else { return }
+                    self.rememberIfUnprotected(app)
                     self.hideImmediatelyIfProtected(app)
                 }
             })
         }
+
+        // Swiping to a full-screen app's space may not activate it.
+        observers.append(center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification,
+                                            object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.enforceHiddenIfNeeded() }
+        })
 
         // Hushly crashed, was killed or the Mac restarted mid-meeting: pick up where it left off.
         if defaults.bool(forKey: Self.meetingModeKey) {
@@ -115,8 +128,17 @@ final class PrivacyController: ObservableObject {
 
     private func hideImmediatelyIfProtected(_ app: NSRunningApplication) {
         guard shouldHide(app) else { return }
+        // A known full-screen app is about to slide in: cover first, then deal with it.
+        coverHold.expect(app.processIdentifier, now: Date())
+        cover.update(coverHold.displays(now: Date()))
         // Hiding the frontmost app also hands focus back to the next app in line.
-        _ = app.hide()
+        enforceHiddenIfNeeded()
+    }
+
+    private func rememberIfUnprotected(_ app: NSRunningApplication) {
+        guard let id = app.bundleIdentifier, id != Bundle.main.bundleIdentifier,
+              app.activationPolicy == .regular, !protectedIDs.contains(id) else { return }
+        lastUnprotectedApp = app
     }
 
     func refreshRunningApps() {
@@ -177,6 +199,8 @@ final class PrivacyController: ObservableObject {
         guard isCloaked, protectedIDs.contains(id) else { return }
         temporarilyVisibleIDs.insert(id)
         for app in NSWorkspace.shared.runningApplications where app.bundleIdentifier == id {
+            coverHold.forget(app.processIdentifier)
+            enforceHiddenIfNeeded()
             _ = app.unhide()
             _ = app.activate()
         }
@@ -215,9 +239,43 @@ final class PrivacyController: ObservableObject {
 
     private func enforceHiddenIfNeeded() {
         guard isCloaked else { return }
-        for app in NSWorkspace.shared.runningApplications where !app.isHidden && shouldHide(app) {
-            _ = app.hide()
+        let apps = NSWorkspace.shared.runningApplications.filter(shouldHide)
+        let alreadyHidden = apps.filter(\.isHidden)
+        for app in apps where !app.isHidden { _ = app.hide() }
+        coverFullScreenApps(apps, resisting: alreadyHidden)
+    }
+
+    /// macOS reports a full-screen app as hidden but can leave it on screen, so check what is
+    /// really visible, cover it, then move the owner to another app.
+    private func coverFullScreenApps(_ apps: [NSRunningApplication], resisting: [NSRunningApplication]) {
+        let windows = apps.isEmpty ? [] : VisibleWindow.current()
+        let displays = ScreenCover.displays()
+        let resisting = Set(resisting.map(\.processIdentifier))
+        for app in apps {
+            let pid = app.processIdentifier
+            let found = CoverPlan.displaysToCover(windows: windows, displays: displays,
+                                                  protected: [pid], resisting: resisting)
+            coverHold.seen(pid, on: found, now: Date())
         }
+        cover.update(coverHold.displays(now: Date()))
+        guard cover.isShowing else {
+            leftFullScreen = false
+            coverTimer?.invalidate()
+            coverTimer = nil
+            return
+        }
+        if coverTimer == nil {
+            // Check often while covering, so the cover lifts soon after the app is gone.
+            coverTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.enforceHiddenIfNeeded() }
+            }
+        }
+        // Once per visit, so Hushly never fights the owner over which app is in front.
+        guard !leftFullScreen else { return }
+        leftFullScreen = true
+        let target = lastUnprotectedApp.flatMap { $0.isTerminated ? nil : $0 }
+            ?? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+        _ = target?.activate(options: .activateAllWindows)
     }
 
     func restoreWithAuthentication(reason: String = "Restore your protected applications",
@@ -257,6 +315,11 @@ final class PrivacyController: ObservableObject {
         isCloaked = false
         defaults.set(false, forKey: Self.meetingModeKey)
         temporarilyVisibleIDs.removeAll()
+        coverTimer?.invalidate()
+        coverTimer = nil
+        coverHold = CoverHold()
+        cover.update([])
+        leftFullScreen = false
         for app in NSWorkspace.shared.runningApplications {
             if let id = app.bundleIdentifier, protectedIDs.contains(id) { _ = app.unhide() }
         }
@@ -264,6 +327,7 @@ final class PrivacyController: ObservableObject {
     }
 
     deinit {
+        coverTimer?.invalidate()
         enforcementTimer?.invalidate()
         for observer in observers { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
     }

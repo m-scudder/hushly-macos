@@ -41,6 +41,55 @@ final class CallDetectorTests: XCTestCase {
     }
 }
 
+final class CoverPlanTests: XCTestCase {
+    private let displays: [CGDirectDisplayID: CGRect] = [
+        1: CGRect(x: 0, y: 0, width: 1728, height: 1117), 2: CGRect(x: 1728, y: 0, width: 1920, height: 1080),
+    ]
+
+    private func plan(_ frame: CGRect, owner: pid_t = 7, resisting: Set<pid_t> = []) -> Set<CGDirectDisplayID> {
+        CoverPlan.displaysToCover(windows: [VisibleWindow(owner: owner, frame: frame)], displays: displays,
+                                  protected: [7], resisting: resisting)
+    }
+
+    func testCoversOnlyTheDisplayWithTheFullScreenApp() {
+        XCTAssertEqual(plan(CGRect(x: 0, y: 0, width: 1728, height: 1117)), [1])
+        XCTAssertEqual(plan(CGRect(x: 0, y: 33, width: 1728, height: 1084)), [1])
+        XCTAssertEqual(plan(CGRect(x: 1728, y: 0, width: 1920, height: 1080)), [2])
+    }
+
+    func testIgnoresOrdinaryWindowsAndUnprotectedApps() {
+        XCTAssertEqual(plan(CGRect(x: 100, y: 100, width: 600, height: 400)), [])
+        XCTAssertEqual(plan(CGRect(x: 0, y: 0, width: 1728, height: 1117), owner: 8), [])
+    }
+
+    func testCoversSplitViewWhenHidingDidNotWork() {
+        XCTAssertEqual(plan(CGRect(x: 0, y: 0, width: 860, height: 1117), resisting: [7]), [1])
+    }
+}
+
+final class CoverHoldTests: XCTestCase {
+    private let start = Date(timeIntervalSince1970: 0)
+
+    func testHoldsThroughShortGapsThenLifts() {
+        var hold = CoverHold()
+        hold.seen(7, on: [1], now: start)
+        hold.seen(7, on: [], now: start + 0.5)
+        XCTAssertEqual(hold.displays(now: start + 0.9), [1])
+        XCTAssertEqual(hold.displays(now: start + CoverHold.duration), [])
+    }
+
+    func testCoversAKnownFullScreenAppBeforeItAppears() {
+        var hold = CoverHold()
+        hold.expect(7, now: start)
+        XCTAssertEqual(hold.displays(now: start), [])
+        hold.seen(7, on: [1], now: start)
+        hold.expect(7, now: start + 60)
+        XCTAssertEqual(hold.displays(now: start + 60), [1])
+        hold.forget(7)
+        XCTAssertEqual(hold.displays(now: start + 60), [])
+    }
+}
+
 final class CallAppsTests: XCTestCase {
     func testRecognisesCallAppsAndTheirHelpers() {
         XCTAssertEqual(CallApps.use(micUsers: ["us.zoom.xos"], protectedIDs: []), .callApp)
