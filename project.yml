@@ -6,6 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.9.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   Hushly:
     type: application
@@ -18,6 +20,32 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_NSHighResolutionCapable: YES
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: Hushly/Hushly.entitlements
         ENABLE_HARDENED_RUNTIME: YES
         MACOSX_DEPLOYMENT_TARGET: "14.0"
+  # Compiles the app's sources directly instead of launching Hushly as a test host,
+  # so running tests never touches the real protected-app list.
+  HushlyTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: HushlyTests
+      - path: Hushly
+        excludes:
+          - HushlyApp.swift
+          - Hushly.entitlements
+          - Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hushly.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Hushly:
+    build:
+      targets:
+        Hushly: all
+        HushlyTests: [test]
+    test:
+      targets: [HushlyTests]

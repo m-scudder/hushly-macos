@@ -11,6 +11,9 @@ Hushly is an experimental **macOS menu-bar app** that hides selected personal ap
 - Keep the apps running; re-hide a protected app the moment it is activated (Cmd-Tab, Dock click), unhidden or launched, with a periodic check as a backstop.
 - While cloaked, use **Show** next to a protected running app in the Hushly menu to temporarily allow its windows on screen; select **Hide again** to resume protecting it. Other apps stay cloaked. This exception resets when meeting mode ends.
 - Press the shortcut again, or use the menu bar, to restore with macOS device-owner authentication (Touch ID or account password).
+- Turn on **Hide when a call starts** to hide protected apps when Zoom, Slack, Teams, Webex, Discord, FaceTime or a browser starts using the microphone. Hushly reads which apps are using it, never the audio. Apps stay hidden after the call until you restore them.
+- Meeting mode survives a crash, forced quit or restart: Hushly hides the apps again when it next opens.
+- Quitting while apps are hidden asks for authentication and restores them first. Logout and shutdown are never blocked.
 - No accounts, cloud sync, keylogger, elevated privileges, or Accessibility permission.
 
 ## Build
@@ -25,11 +28,33 @@ open Hushly.xcodeproj
 
 Set a development signing team in Xcode if needed, then run the **Hushly** target.
 
+## Test
+
+```sh
+xcodebuild test -project Hushly.xcodeproj -scheme Hushly CODE_SIGN_IDENTITY=-
+```
+
+## Release
+
+`scripts/release.sh` builds a signed, notarized DMG in `build/release/`. Use `--unsigned` to check packaging without a certificate; don't share that one.
+
+One-time setup:
+
+1. Join the Apple Developer Program.
+2. In Xcode > Settings > Accounts > Manage Certificates, add a **Developer ID Application** certificate.
+3. Save the notarization login. It asks for an app-specific password from account.apple.com.
+
+```sh
+xcrun notarytool store-credentials hushly --apple-id "<Apple ID>" --team-id "<team ID>"
+```
+
+For each release, raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, commit, then run the script. `scripts/make-icon.swift` redraws the app icon from the website's logo.
+
 ## Known limitations
 
-**This is not a security or employer-monitoring evasion tool.** Hiding app windows does not hide processes, application icons from all system UIs, Finder files, recent documents, notifications, or app names in share-source selectors. macOS shows an app before notifying Hushly that it was activated or unhidden, so switching to a protected app can still produce a brief visible frame in a screen share. Do not rely on this prototype to guarantee no exposure. Quit while cloaked does not automatically restore apps; macOS can normally unhide them afterward.
+**This is not a security or employer-monitoring evasion tool.** Hiding app windows does not hide processes, application icons from all system UIs, Finder files, recent documents, notifications, or app names in share-source selectors. macOS shows an app before notifying Hushly that it was activated or unhidden, so switching to a protected app can still produce a brief visible frame in a screen share. Do not rely on this prototype to guarantee no exposure.
 
-Running apps and previously protected apps appear in the selector. To add an installed app that has not been protected before, use **Add app**. A protected app launched later will be hidden when detected, but not necessarily before its first frame. The app builds with Xcode 26.5 on macOS but has not yet been tested in a real screen share.
+Running apps and previously protected apps appear in the selector. To add an installed app that has not been protected before, use **Add app**. A protected app launched later will be hidden when detected, but not necessarily before its first frame. Any microphone use in a browser counts as a call, including voice search.
 
 Use only where permitted by your organization's device and acceptable-use policies.
 

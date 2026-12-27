@@ -14,19 +14,36 @@ final class PrivacyController: ObservableObject {
     @Published private(set) var isCloaked = false
     @Published private(set) var status = "Choose apps to protect."
     @Published var protectedIDs: Set<String> {
-        didSet { UserDefaults.standard.set(Array(protectedIDs), forKey: Self.defaultsKey); rebuildCatalog() }
+        didSet { defaults.set(Array(protectedIDs), forKey: Self.defaultsKey); rebuildCatalog() }
+    }
+    @Published var hidesOnCalls: Bool {
+        didSet {
+            defaults.set(hidesOnCalls, forKey: Self.hidesOnCallsKey)
+            updateCallMonitor()
+        }
     }
     @Published private(set) var runningApps: [NSRunningApplication] = []
     @Published private(set) var appCatalog: [ProtectedApp] = []
     @Published private(set) var temporarilyVisibleIDs: Set<String> = []
 
-    private static let defaultsKey = "protectedBundleIdentifiers"
+    typealias Authenticator = (_ reason: String, _ completion: @escaping @MainActor (Bool) -> Void) -> Void
+
+    static let defaultsKey = "protectedBundleIdentifiers"
+    static let meetingModeKey = "meetingModeActive"
+    static let hidesOnCallsKey = "hidesOnCalls"
+    private let defaults: UserDefaults
+    private let authenticate: Authenticator
+    private var callMonitor: CallMonitor?
     private var enforcementTimer: Timer?
     private var observers: [NSObjectProtocol] = []
     private var restoring = false
 
-    init() {
-        protectedIDs = Set(UserDefaults.standard.stringArray(forKey: Self.defaultsKey) ?? [])
+    init(defaults: UserDefaults = .standard,
+         authenticate: @escaping Authenticator = PrivacyController.authenticateOwner) {
+        self.defaults = defaults
+        self.authenticate = authenticate
+        protectedIDs = Set(defaults.stringArray(forKey: Self.defaultsKey) ?? [])
+        hidesOnCalls = defaults.bool(forKey: Self.hidesOnCallsKey)
         refreshRunningApps()
         let center = NSWorkspace.shared.notificationCenter
 
@@ -54,6 +71,33 @@ final class PrivacyController: ObservableObject {
                 }
             })
         }
+
+        // Hushly crashed, was killed or the Mac restarted mid-meeting: pick up where it left off.
+        if defaults.bool(forKey: Self.meetingModeKey) {
+            cloak()
+            if isCloaked { status = "Meeting mode resumed after Hushly restarted." }
+        }
+        updateCallMonitor()
+    }
+
+    private func updateCallMonitor() {
+        guard hidesOnCalls else {
+            callMonitor?.stop()
+            callMonitor = nil
+            return
+        }
+        guard callMonitor == nil else { return }
+        let monitor = CallMonitor(isCall: { [weak self] users in
+            CallApps.isCall(micUsers: users, protectedIDs: self?.protectedIDs ?? [])
+        }, onCallStart: { [weak self] in self?.callStarted() })
+        callMonitor = monitor
+        monitor.start()
+    }
+
+    func callStarted() {
+        guard !isCloaked, !protectedIDs.isEmpty else { return }
+        cloak()
+        status = "Call started, so your protected apps were hidden."
     }
 
     private nonisolated static func application(from note: Notification) -> NSRunningApplication? {
@@ -148,9 +192,14 @@ final class PrivacyController: ObservableObject {
     }
 
     func cloak() {
-        guard !protectedIDs.isEmpty else { status = "Select at least one app first."; return }
+        guard !protectedIDs.isEmpty else {
+            defaults.set(false, forKey: Self.meetingModeKey)
+            status = "Select at least one app first."
+            return
+        }
         temporarilyVisibleIDs.removeAll()
         isCloaked = true
+        defaults.set(true, forKey: Self.meetingModeKey)
         enforceHiddenIfNeeded()
         enforcementTimer?.invalidate()
         // Backstop only: workspace notifications above handle the common cases instantly.
@@ -167,18 +216,34 @@ final class PrivacyController: ObservableObject {
         }
     }
 
-    private func restoreWithAuthentication() {
+    func restoreWithAuthentication(reason: String = "Restore your protected applications",
+                                   then onRestored: (@MainActor () -> Void)? = nil) {
         guard !restoring else { return }
         restoring = true
-        let context = LAContext()
-        context.evaluatePolicy(.deviceOwnerAuthentication,
-                               localizedReason: "Restore your protected applications") { [weak self] success, _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.restoring = false
-                if success { self.restore() }
-                else { self.status = "Authentication cancelled or unavailable." }
+        authenticate(reason) { [weak self] success in
+            guard let self else { return }
+            self.restoring = false
+            guard success else {
+                self.status = "Authentication cancelled or unavailable."
+                return
             }
+            self.restore()
+            onRestored?()
+        }
+    }
+
+    nonisolated static func authenticateOwner(reason: String, completion: @escaping @MainActor (Bool) -> Void) {
+        let context = LAContext()
+        var error: NSError?
+        if !context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error),
+           error?.code == LAError.passcodeNotSet.rawValue {
+            // The Mac account has no password, so there is nothing to check.
+            // Refusing here would leave the apps hidden for good.
+            Task { @MainActor in completion(true) }
+            return
+        }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+            Task { @MainActor in completion(success) }
         }
     }
 
@@ -186,6 +251,7 @@ final class PrivacyController: ObservableObject {
         enforcementTimer?.invalidate()
         enforcementTimer = nil
         isCloaked = false
+        defaults.set(false, forKey: Self.meetingModeKey)
         temporarilyVisibleIDs.removeAll()
         for app in NSWorkspace.shared.runningApplications {
             if let id = app.bundleIdentifier, protectedIDs.contains(id) { _ = app.unhide() }
