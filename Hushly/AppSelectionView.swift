@@ -6,6 +6,9 @@ struct AppSelectionView: View {
     @StateObject private var login = LoginItemController()
     @State private var showOnlyProtected = false
 
+    private static let version =
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
     private var visibleApps: [ProtectedApp] {
         privacy.appCatalog.filter { !showOnlyProtected || privacy.protectedIDs.contains($0.id) }
     }
@@ -127,6 +130,9 @@ struct AppSelectionView: View {
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 5) {
+            Toggle("Hide when a call starts", isOn: $privacy.hidesOnCalls)
+                .font(.system(size: 13))
+                .help("Hides protected apps when Zoom, Slack, Teams, FaceTime or a browser starts using the microphone. Hushly never listens to audio.")
             Toggle("Launch at Login", isOn: Binding(
                 get: { login.isEnabled },
                 set: { login.setEnabled($0) }
@@ -141,7 +147,7 @@ struct AppSelectionView: View {
 
     private var footer: some View {
         HStack {
-            Text("Window-hiding prototype").font(.caption2).foregroundStyle(.tertiary)
+            Text("Hushly \(Self.version)").font(.caption2).foregroundStyle(.tertiary)
             Spacer()
             Button("Quit") { NSApplication.shared.terminate(nil) }
                 .buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)

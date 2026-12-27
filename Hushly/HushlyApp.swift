@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct HushlyApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var privacy: PrivacyController
     @StateObject private var hotkey: HotkeyManager
 
@@ -16,6 +17,7 @@ struct HushlyApp: App {
         hotkey.register()
         _privacy = StateObject(wrappedValue: privacy)
         _hotkey = StateObject(wrappedValue: hotkey)
+        appDelegate.privacy = privacy
     }
 
     var body: some Scene {
