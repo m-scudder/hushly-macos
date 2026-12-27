@@ -1,6 +1,14 @@
 import CoreAudio
 import Foundation
 
+/// What the microphone is being used for.
+enum MicUse {
+    case none
+    /// A browser, which could be a web call or just a voice search.
+    case browser
+    case callApp
+}
+
 /// Decides when a call has started or ended from "who is using the microphone" samples.
 /// Pure logic, so it can be tested without audio hardware.
 struct CallDetector {
@@ -8,12 +16,18 @@ struct CallDetector {
     /// so apps you restored mid-call are not hidden again each time you unmute.
     static let endGrace: TimeInterval = 60
 
+    /// Browser use must last this long to count, so a quick voice search doesn't hide apps.
+    static let browserDelay: TimeInterval = 5
+
     private(set) var inCall = false
+    private var browserSince: Date?
     private var lastActive: Date?
 
     /// Returns true only on the sample where a new call starts.
-    mutating func update(micInUse: Bool, now: Date) -> Bool {
-        if micInUse {
+    mutating func update(_ use: MicUse, now: Date) -> Bool {
+        if use == .browser { browserSince = browserSince ?? now } else { browserSince = nil }
+        let browserCounts = browserSince.map { inCall || now.timeIntervalSince($0) >= Self.browserDelay } ?? false
+        if use == .callApp || browserCounts {
             lastActive = now
             defer { inCall = true }
             return !inCall
@@ -28,22 +42,23 @@ enum CallApps {
     private static let bundleIDs = [
         "us.zoom.xos", "com.tinyspeck.slackmacgap", "com.microsoft.teams", "com.microsoft.teams2",
         "com.cisco.webexmeetingsapp", "Cisco-Systems.Spark", "com.hnc.Discord", "com.apple.FaceTime",
-        // Browsers, for Google Meet and other web calls.
+    ]
+    /// For Google Meet and other web calls.
+    private static let browserIDs = [
         "com.google.Chrome", "com.apple.Safari", "com.apple.WebKit.GPU", "org.mozilla.firefox",
         "com.microsoft.edgemac", "com.brave.Browser", "company.thebrowser.Browser",
     ]
 
     /// Audio often runs in a helper process, such as "com.google.Chrome.helper".
     static func owner(of processID: String) -> String? {
-        bundleIDs.first { processID == $0 || processID.hasPrefix($0 + ".") }
+        (bundleIDs + browserIDs).first { processID == $0 || processID.hasPrefix($0 + ".") }
     }
 
     /// A protected app is one you want out of the way, so its own calls don't count.
-    static func isCall(micUsers: [String], protectedIDs: Set<String>) -> Bool {
-        micUsers.contains { user in
-            guard let owner = owner(of: user) else { return false }
-            return !protectedIDs.contains(owner)
-        }
+    static func use(micUsers: [String], protectedIDs: Set<String>) -> MicUse {
+        let owners = micUsers.compactMap(owner).filter { !protectedIDs.contains($0) }
+        if owners.contains(where: bundleIDs.contains) { return .callApp }
+        return owners.isEmpty ? .none : .browser
     }
 }
 
@@ -53,11 +68,14 @@ enum CallApps {
 final class CallMonitor {
     private var timer: Timer?
     private var detector = CallDetector()
-    private let isCall: ([String]) -> Bool
+    private let microphoneUsers: () -> [String]
+    private let classify: ([String]) -> MicUse
     private let onCallStart: () -> Void
 
-    init(isCall: @escaping ([String]) -> Bool, onCallStart: @escaping () -> Void) {
-        self.isCall = isCall
+    init(microphoneUsers: @escaping () -> [String], classify: @escaping ([String]) -> MicUse,
+         onCallStart: @escaping () -> Void) {
+        self.microphoneUsers = microphoneUsers
+        self.classify = classify
         self.onCallStart = onCallStart
     }
 
@@ -76,7 +94,7 @@ final class CallMonitor {
     }
 
     private func sample() {
-        if detector.update(micInUse: isCall(Self.microphoneUsers()), now: Date()) { onCallStart() }
+        if detector.update(classify(microphoneUsers()), now: Date()) { onCallStart() }
     }
 
     /// Bundle identifiers of processes currently capturing audio input.
